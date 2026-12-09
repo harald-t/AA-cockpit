@@ -4,111 +4,120 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>B737-800 NG EFIS / PFD &amp; ND</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet CSS & JS for Navigation Display Map -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet" />
-
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Roboto+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * {
       box-sizing: border-box;
+      margin: 0;
+      padding: 0;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: manipulation;
+    }
+
+    :root {
+      --bg-bezel: #16181d;
+      --bg-crt: #05070a;
+      --sky-blue: #0077c8;
+      --ground-brown: #8a4b19;
+      --boeing-green: #00ff41;
+      --boeing-cyan: #00e5ff;
+      --boeing-magenta: #ff33ff;
+      --boeing-amber: #ffaa00;
+      --boeing-white: #f4f7fa;
+      --tape-bg: rgba(20, 24, 30, 0.85);
+      --border-dim: #2b313c;
     }
 
     html, body {
-      margin: 0;
-      padding: 0;
       width: 100%;
       height: 100%;
-      background-color: #000000;
-      color: #ffffff;
-      font-family: 'Roboto Mono', 'Share Tech Mono', monospace;
+      background: #000;
+      color: var(--boeing-white);
+      font-family: 'Share Tech Mono', 'Roboto Mono', monospace;
       overflow: hidden;
     }
 
-    /* Boeing Avionics Colors */
-    :root {
-      --boeing-cyan: #00e5ff;
-      --boeing-green: #00e676;
-      --boeing-magenta: #ff2a85;
-      --boeing-amber: #ffb300;
-      --boeing-white: #ffffff;
-      --boeing-bezel: #11161d;
-      --boeing-border: #2a3441;
-    }
-
-    /* Cockpit Bezel Frame */
     .cockpit-shell {
       display: flex;
       flex-direction: column;
       width: 100vw;
       height: 100vh;
-      background: #000000;
+      background: var(--bg-bezel);
+      padding: 4px;
+      gap: 4px;
     }
 
-    /* Main Split Display (PFD Left, ND Right) */
     .du-container {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 5px;
       flex: 1;
-      width: 100%;
       min-height: 0;
-      background: #000000;
     }
 
-    .pfd-pane {
+    .display-unit {
       position: relative;
-      width: 52%;
-      height: 100%;
-      border-right: 2px solid #1e2631;
-      background: #000000;
+      background: var(--bg-crt);
+      border: 2px solid #2b303a;
+      border-radius: 6px;
       overflow: hidden;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.95);
     }
 
-    .nd-pane {
-      position: relative;
-      width: 48%;
-      height: 100%;
-      background: #000000;
-      overflow: hidden;
+    /* --- PFD (LEFT DU) --- */
+    .pfd-fma {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      right: 6px;
+      height: 24px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      background: rgba(15, 18, 24, 0.9);
+      border: 1px solid #2f3642;
+      z-index: 20;
+      font-size: clamp(10px, 1.5vw, 13px);
+      text-align: center;
+      line-height: 22px;
     }
 
-    /* Canvas layers */
-    canvas {
+    .fma-box {
+      border-right: 1px solid #2f3642;
+      color: var(--boeing-green);
+      letter-spacing: 0.5px;
+    }
+    .fma-box:last-child { border-right: none; }
+    .fma-armed { color: var(--boeing-white); font-size: 0.85em; }
+
+    #pfdCanvas {
+      width: 100%;
+      height: 100%;
       display: block;
+    }
+
+    /* --- ND (RIGHT DU) --- */
+    .nd-wrapper {
+      position: relative;
       width: 100%;
       height: 100%;
     }
 
-    /* Leaflet Map Container inside ND */
-    #nd-map-wrapper {
+    #ndMap {
       position: absolute;
       inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #05070a;
       z-index: 1;
-      overflow: hidden;
-      background: #03070c;
     }
 
-    #nd-map {
-      position: absolute;
-      /* Oversized square so rotating the map in TRK-UP never exposes corners */
-      width: 180vmax;
-      height: 180vmax;
-      left: 50%;
-      top: 66%;
-      transform: translate(-50%, -50%) rotate(0deg);
-      transform-origin: center center;
-      transition: transform 0.25s linear;
-      background: #04080e;
-    }
-
-    /* Dark aviation filter for map tiles */
-    .leaflet-tile-pane {
-      filter: brightness(1.15) contrast(1.25) saturate(0.7) hue-rotate(185deg);
+    /* Filter to tint Carto Dark Matter into deep Boeing radar blue-black */
+    .map-boeing-filter .leaflet-tile-pane {
+      filter: contrast(1.25) brightness(0.85) hue-rotate(185deg) saturate(1.4);
     }
 
     .leaflet-control-attribution,
@@ -116,1441 +125,769 @@
       display: none !important;
     }
 
-    /* ND Overlay Canvas (Compass arc, range rings, aircraft symbol, readouts) */
-    #nd-overlay-canvas {
+    #ndOverlayCanvas {
       position: absolute;
       inset: 0;
-      z-index: 5;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
       pointer-events: none;
     }
 
-    /* EFIS Control Strip (Bottom MCP / EFIS style buttons) */
+    /* --- BOTTOM CONTROL STRIP --- */
     .efis-bar {
-      height: 46px;
-      min-height: 46px;
-      background: linear-gradient(180deg, #161c24 0%, #0b0e13 100%);
-      border-top: 1px solid #2b3544;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 10px;
-      gap: 6px;
-      z-index: 20;
+      gap: 4px;
+      height: 32px;
+      background: #111419;
+      border: 1px solid #2a303b;
+      border-radius: 4px;
+      padding: 0 6px;
+      flex-shrink: 0;
     }
 
-    .efis-group {
+    .btn-group {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .efis-btn {
-      background: linear-gradient(180deg, #252e3a 0%, #151b23 100%);
-      border: 1px solid #3c4859;
-      border-bottom: 2px solid #090c10;
-      border-radius: 5px;
-      color: #e2e8f0;
-      font-family: 'Roboto Mono', monospace;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      padding: 6px 10px;
+      background: #1e232c;
+      color: var(--boeing-cyan);
+      border: 1px solid #384152;
+      border-radius: 3px;
+      padding: 3px 7px;
+      font-family: inherit;
+      font-size: clamp(10px, 1.3vw, 12px);
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      transition: all 0.1s ease;
       white-space: nowrap;
     }
 
     .efis-btn:active {
+      background: #2f3847;
       transform: translateY(1px);
-      background: #12171f;
     }
 
     .efis-btn.active {
-      border-color: var(--boeing-green);
+      background: #0d3b2e;
       color: var(--boeing-green);
-      box-shadow: inset 0 0 8px rgba(0, 230, 118, 0.25);
+      border-color: var(--boeing-green);
     }
 
-    .efis-btn.amber-active {
-      border-color: var(--boeing-amber);
+    .status-pill {
+      font-size: clamp(10px, 1.2vw, 11px);
       color: var(--boeing-amber);
-      box-shadow: inset 0 0 8px rgba(255, 179, 0, 0.25);
-    }
-
-    .led-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #475569;
-    }
-
-    .efis-btn.active .led-dot {
-      background: var(--boeing-green);
-      box-shadow: 0 0 6px var(--boeing-green);
-    }
-
-    .efis-btn.amber-active .led-dot {
-      background: var(--boeing-amber);
-      box-shadow: 0 0 6px var(--boeing-amber);
-    }
-
-    /* Toast / Status Banner */
-    #cockpit-toast {
-      position: fixed;
-      top: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(15, 23, 34, 0.94);
-      border: 1px solid var(--boeing-cyan);
-      color: var(--boeing-cyan);
-      padding: 6px 14px;
-      border-radius: 4px;
-      font-size: 12px;
-      font-weight: 700;
-      z-index: 50;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-
-    #cockpit-toast.show {
-      opacity: 1;
-    }
-
-    @media (max-width: 700px) {
-      .efis-btn {
-        font-size: 10px;
-        padding: 5px 7px;
-      }
+      padding: 0 4px;
+      white-space: nowrap;
     }
   </style>
 </head>
 <body>
-  <div id="cockpit-toast">HORIZON CALIBRATED</div>
-
   <div class="cockpit-shell">
-    <!-- MAIN DU (DISPLAY UNITS) -->
     <div class="du-container">
-      <!-- LEFT DU: PRIMARY FLIGHT DISPLAY (PFD) -->
-      <div class="pfd-pane" id="pfd-container">
-        <canvas id="pfd-canvas"></canvas>
+      <!-- LEFT DISPLAY UNIT: PRIMARY FLIGHT DISPLAY -->
+      <div class="display-unit">
+        <div class="pfd-fma">
+          <div class="fma-box" id="fmaSpeed">GPS SPD</div>
+          <div class="fma-box" id="fmaRoll">HDG SEL</div>
+          <div class="fma-box" id="fmaPitch">ALT HOLD</div>
+        </div>
+        <canvas id="pfdCanvas"></canvas>
       </div>
 
-      <!-- RIGHT DU: NAVIGATION DISPLAY (ND) -->
-      <div class="nd-pane" id="nd-container">
-        <div id="nd-map-wrapper">
-          <div id="nd-map"></div>
+      <!-- RIGHT DISPLAY UNIT: NAVIGATION DISPLAY -->
+      <div class="display-unit">
+        <div class="nd-wrapper map-boeing-filter" id="ndWrapper">
+          <div id="ndMap"></div>
+          <canvas id="ndOverlayCanvas"></canvas>
         </div>
-        <canvas id="nd-overlay-canvas"></canvas>
       </div>
     </div>
 
-    <!-- EFIS / MCP CONTROL PANEL -->
+    <!-- COMPACT EFIS CONTROL BAR -->
     <div class="efis-bar">
-      <div class="efis-group">
-        <button id="btn-sim" class="efis-btn amber-active" title="Simuler kjøretur / flytur">
-          <span class="led-dot"></span>
-          <span id="lbl-sim">SIM: ON</span>
-        </button>
-        <button id="btn-units" class="efis-btn" title="Bytt mellom Knop/Fot og Km/t/Meter">
-          <span id="lbl-units">UNIT: KT / FT</span>
-        </button>
-        <button id="btn-cal" class="efis-btn" title="Nullstill kunstig horisont i mobilholder">
-          <span>CAL HORIZON</span>
-        </button>
+      <div class="btn-group">
+        <button class="efis-btn active" id="btnSim">SIM: ON</button>
+        <button class="efis-btn" id="btnUnit">UNIT: KT / FT</button>
+        <button class="efis-btn" id="btnCal">CAL HORIZON</button>
       </div>
 
-      <div class="efis-group">
-        <button id="btn-nd-mode" class="efis-btn active" title="Track-Up eller North-Up">
-          <span class="led-dot"></span>
-          <span id="lbl-nd-mode">ND: TRK-UP</span>
-        </button>
-        <button id="btn-rng-down" class="efis-btn" title="Zoom inn på kart">
-          <span>RNG -</span>
-        </button>
-        <button id="btn-rng-up" class="efis-btn" title="Zoom ut på kart">
-          <span>RNG +</span>
-        </button>
-        <button id="btn-fs" class="efis-btn" title="Fullskjerm">
-          <span>FULL</span>
-        </button>
+      <span class="status-pill" id="gpsStatus">WAIT GPS...</span>
+
+      <div class="btn-group">
+        <button class="efis-btn active" id="btnMapMode">MAP: DARK</button>
+        <button class="efis-btn" id="btnNdMode">ND: TRK-UP</button>
+        <button class="efis-btn" id="btnZoomOut">RNG -</button>
+        <button class="efis-btn" id="btnZoomIn">RNG +</button>
+        <button class="efis-btn" id="btnFull">FULL</button>
       </div>
     </div>
   </div>
 
   <script>
-    /**
-     * BOEING 737-800 NG GLASS COCKPIT (PFD + ND)
-     * Tailored for Hyundai Ioniq 5 Android Auto / Fermata Web
-     */
-
-    // =========================================================================
-    // 1. AVIONICS STATE & CONFIGURATION
-    // =========================================================================
+    // --- STATE ---
     const state = {
-      // Flight / Vehicle Telemetry (Internal SI units: m/s, meters, degrees)
-      speedMs: 0,           // Ground speed in m/s
-      targetSpeedMs: 22.2,  // ~80 km/h or ~43 kt bug
-      altitudeM: 145,       // Altitude MSL in meters (Biri / Mjøsa ~123m)
-      targetAltM: 150,      // Altitude bug
-      vsiMs: 0,             // Vertical speed in m/s
-      heading: 342,         // True/Magnetic Track/Heading (0-360)
-      targetHeading: 342,   // Magenta heading bug
-      pitch: 0,             // Pitch in degrees (+ up, - down)
-      roll: 0,              // Roll/Bank in degrees (+ right, - left)
-      slip: 0,              // Lateral turn coordination (-1 to +1)
-
-      // Sensor & Calibration Offsets
+      simMode: true,
+      metricUnits: false, // false = KT / FT, true = KM/H / M
+      trackUp: true,
+      mapMode: 'DARK', // DARK | SAT | OFF
+      zoom: 13,
+      lat: 60.9355, // Biri, Norway default
+      lon: 10.6065,
+      speedKmh: 78,
+      altitudeM: 185,
+      heading: 18,
+      vsiMps: 0.4,
+      pitch: 1.5,
+      roll: 0,
       rawPitch: 0,
       rawRoll: 0,
-      calPitchOffset: 0,
-      calRollOffset: 0,
-      hasDeviceOrientation: false,
-
-      // Geolocation (Default starting near Biri / Mjøsa, Norway)
-      lat: 60.9585,
-      lon: 10.5620,
-      gpsAccuracyM: 12,
-      gpsLocked: false,
-      lastGpsTime: 0,
-      prevAltM: null,
-      prevAltTime: null,
-
-      // Display Modes
-      simMode: true,        // Starts in DEMO/SIM mode so user sees live gauges immediately
-      metricMode: false,    // false = Aviation (KT / FT / FPM), true = Road Metric (KM/H / M / M/S)
-      ndTrackUp: true,      // true = Track-Up (Boeing HDG/TRK UP), false = North-Up
-      rangeIndex: 2,        // Index into rangeSteps
-      rangeSteps: [
-        { nm: 1, km: 2, zoom: 15 },
-        { nm: 2, km: 4, zoom: 14 },
-        { nm: 5, km: 10, zoom: 13 },
-        { nm: 10, km: 20, zoom: 12 },
-        { nm: 20, km: 40, zoom: 11 }
-      ],
-
-      // Route trail history for ND breadcrumb line
-      breadcrumbs: [],
-      lastBreadcrumbTime: 0
+      calPitch: 0,
+      calRoll: 0,
+      gpsAccuracy: null,
+      hasLiveGps: false,
+      simTick: 0
     };
 
-    // Boeing Color Palette
-    const COLORS = {
-      bg: '#000000',
-      sky: '#0068c9',
-      ground: '#7d4418',
-      horizonLine: '#ffffff',
-      white: '#ffffff',
-      cyan: '#00e5ff',
-      green: '#00e676',
-      magenta: '#ff2a85',
-      amber: '#ffb300',
-      tapeBg: 'rgba(22, 28, 36, 0.88)',
-      tapeBorder: '#64748b',
-      drumBg: '#000000',
-      dimGray: '#475569'
-    };
+    // --- LEAFLET MAP SETUP (FREE NO-KEY TILES) ---
+    const map = L.map('ndMap', {
+      center: [state.lat, state.lon],
+      zoom: state.zoom,
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false
+    });
 
-    // =========================================================================
-    // 2. TOAST NOTIFICATION HELPER
-    // =========================================================================
-    let toastTimer = null;
-    function showToast(msg) {
-      const el = document.getElementById('cockpit-toast');
-      el.textContent = msg;
-      el.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd',
+      maxZoom: 19
+    });
+
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 18
+    });
+
+    darkLayer.addTo(map);
+
+    // --- CANVAS SETUP ---
+    const pfdCanvas = document.getElementById('pfdCanvas');
+    const pfdCtx = pfdCanvas.getContext('2d');
+    const ndCanvas = document.getElementById('ndOverlayCanvas');
+    const ndCtx = ndCanvas.getContext('2d');
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      [pfdCanvas, ndCanvas].forEach(c => {
+        const rect = c.getBoundingClientRect();
+        c.width = Math.max(1, Math.floor(rect.width * dpr));
+        c.height = Math.max(1, Math.floor(rect.height * dpr));
+        const ctx = c.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      });
+      map.invalidateSize();
     }
+    window.addEventListener('resize', resizeCanvases);
+    setTimeout(resizeCanvases, 100);
 
-    // =========================================================================
-    // 3. LEAFLET NAVIGATION DISPLAY MAP INITIALIZATION
-    // =========================================================================
-    let map = null;
-    let routePolyline = null;
-    let mapReady = false;
-
-    function initMap() {
-      try {
-        map = L.map('nd-map', {
-          center: [state.lat, state.lon],
-          zoom: state.rangeSteps[state.rangeIndex].zoom,
-          zoomControl: false,
-          attributionControl: false,
-          dragging: false,
-          touchZoom: false,
-          scrollWheelZoom: false,
-          doubleClickZoom: false,
-          boxZoom: false,
-          keyboard: false
-        });
-
-        // Dark matter tiles styled like Boeing ND terrain/map
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          subdomains: 'abcd',
-          maxZoom: 18
-        }).addTo(map);
-
-        // Magenta active flight/drive path line
-        routePolyline = L.polyline([], {
-          color: COLORS.magenta,
-          weight: 3,
-          opacity: 0.85,
-          dashArray: '8, 6'
-        }).addTo(map);
-
-        mapReady = true;
-      } catch (err) {
-        console.warn('Map offline or failed to load, using pure radar grid:', err);
-        mapReady = false;
-      }
-    }
-
-    function updateMapPosition() {
-      if (!mapReady || !map) return;
-
-      const mapEl = document.getElementById('nd-map');
-      const step = state.rangeSteps[state.rangeIndex];
-
-      if (map.getZoom() !== step.zoom) {
-        map.setZoom(step.zoom, { animate: false });
-      }
-
-      map.setView([state.lat, state.lon], step.zoom, { animate: false });
-
-      if (state.ndTrackUp) {
-        // Aircraft icon sits at 66% from top; rotate map opposite to heading
-        mapEl.style.top = '66%';
-        mapEl.style.transform = `translate(-50%, -50%) rotate(${-state.heading}deg)`;
-      } else {
-        // North-Up: center aircraft at 50%
-        mapEl.style.top = '50%';
-        mapEl.style.transform = `translate(-50%, -50%) rotate(0deg)`;
-      }
-
-      // Record breadcrumb every 2.5 seconds when moving
-      const now = performance.now();
-      if (state.speedMs > 1.0 && now - state.lastBreadcrumbTime > 2500) {
-        state.breadcrumbs.push([state.lat, state.lon]);
-        if (state.breadcrumbs.length > 120) state.breadcrumbs.shift();
-        routePolyline.setLatLngs(state.breadcrumbs);
-        state.lastBreadcrumbTime = now;
-      }
-    }
-
-    // =========================================================================
-    // 4. REAL GPS & DEVICE ORIENTATION SENSORS
-    // =========================================================================
+    // --- GEOLOCATION & ORIENTATION ---
     function initSensors() {
-      // Geolocation watch
       if ('geolocation' in navigator) {
         navigator.geolocation.watchPosition(
           (pos) => {
-            const coords = pos.coords;
-            const now = performance.now();
+            const c = pos.coords;
+            state.hasLiveGps = true;
+            state.lat = c.latitude;
+            state.lon = c.longitude;
+            state.gpsAccuracy = c.accuracy ? Math.round(c.accuracy) : null;
 
-            state.gpsLocked = true;
-            state.gpsAccuracyM = Math.round(coords.accuracy || 10);
-            state.lat = coords.latitude;
-            state.lon = coords.longitude;
-
-            // If user starts driving (> 3 m/s ~ 11 km/h), automatically disable SIM mode
-            if (state.simMode && coords.speed !== null && coords.speed > 3.0) {
+            const kmh = (c.speed !== null && !isNaN(c.speed)) ? c.speed * 3.6 : 0;
+            // Auto-switch out of SIM mode once moving > 10 km/h
+            if (state.simMode && kmh > 10) {
               state.simMode = false;
-              updateControlButtons();
-              showToast('LIVE GPS DETECTED - SIM OFF');
+              updateButtons();
             }
 
             if (!state.simMode) {
-              // Smooth speed
-              const rawSpd = coords.speed !== null && coords.speed >= 0 ? coords.speed : 0;
-              state.speedMs = state.speedMs * 0.65 + rawSpd * 0.35;
-
-              // Heading (only valid when moving)
-              if (coords.heading !== null && !isNaN(coords.heading) && rawSpd > 1.2) {
-                state.heading = smoothAngle(state.heading, coords.heading, 0.3);
+              state.speedKmh = kmh;
+              if (c.altitude !== null && !isNaN(c.altitude)) {
+                const newAlt = c.altitude;
+                state.vsiMps = (newAlt - state.altitudeM) * 0.5;
+                state.altitudeM = newAlt;
               }
-
-              // Altitude & Vertical Speed
-              if (coords.altitude !== null && !isNaN(coords.altitude)) {
-                const newAlt = coords.altitude;
-                if (state.prevAltM !== null && state.prevAltTime !== null) {
-                  const dt = (now - state.prevAltTime) / 1000;
-                  if (dt >= 0.8) {
-                    const rawVsi = (newAlt - state.prevAltM) / dt;
-                    state.vsiMs = state.vsiMs * 0.7 + rawVsi * 0.3;
-                    state.prevAltM = newAlt;
-                    state.prevAltTime = now;
-                  }
-                } else {
-                  state.prevAltM = newAlt;
-                  state.prevAltTime = now;
-                }
-                state.altitudeM = state.altitudeM * 0.75 + newAlt * 0.25;
+              if (c.heading !== null && !isNaN(c.heading) && kmh > 3) {
+                state.heading = c.heading;
               }
             }
-            state.lastGpsTime = now;
+
+            const statusEl = document.getElementById('gpsStatus');
+            statusEl.textContent = state.simMode
+              ? `GPS READY (±${state.gpsAccuracy || '?'}m) - SIM`
+              : `LIVE GPS (±${state.gpsAccuracy || '?'}m)`;
+            statusEl.style.color = state.simMode ? '#ffaa00' : '#00ff41';
           },
           (err) => {
-            console.warn('GPS unavailable:', err.message);
-            state.gpsLocked = false;
+            document.getElementById('gpsStatus').textContent = 'GPS NO FIX (SIM)';
           },
-          {
-            enableHighAccuracy: true,
-            maximumAge: 1000,
-            timeout: 10000
-          }
+          { enableHighAccuracy: true, maximumAge: 500, timeout: 10000 }
         );
       }
 
-      // Device Orientation (Pitch & Roll in car mount)
-      window.addEventListener('deviceorientation', (event) => {
-        if (event.beta === null || event.gamma === null) return;
-        state.hasDeviceOrientation = true;
-
-        // Determine screen orientation angle
-        const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
-        let pitchRaw = 0;
-        let rollRaw = 0;
-
-        if (angle === 90) {
-          // Landscape left (typical phone mount)
-          pitchRaw = -event.gamma;
-          rollRaw = event.beta;
-        } else if (angle === -90 || angle === 270) {
-          // Landscape right
-          pitchRaw = event.gamma;
-          rollRaw = -event.beta;
-        } else {
-          // Portrait fallback
-          pitchRaw = event.beta;
-          rollRaw = event.gamma;
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.beta !== null && e.gamma !== null) {
+          // Landscape orientation mapping
+          const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+          if (angle === 90) {
+            state.rawPitch = e.gamma;
+            state.rawRoll = -e.beta;
+          } else if (angle === -90 || angle === 270) {
+            state.rawPitch = -e.gamma;
+            state.rawRoll = e.beta;
+          } else {
+            state.rawPitch = e.beta - 45;
+            state.rawRoll = e.gamma;
+          }
+          if (!state.simMode) {
+            state.pitch = Math.max(-30, Math.min(30, state.rawPitch - state.calPitch));
+            state.roll = Math.max(-45, Math.min(45, state.rawRoll - state.calRoll));
+          }
         }
-
-        state.rawPitch = pitchRaw;
-        state.rawRoll = rollRaw;
       });
     }
+    initSensors();
 
-    function calibrateHorizon() {
-      // Request iOS/modern browser permission if required
-      if (typeof DeviceOrientationEvent !== 'undefined' &&
-          typeof DeviceOrientationEvent.requestPermission === 'function') {
-        DeviceOrientationEvent.requestPermission().catch(() => {});
-      }
-      state.calPitchOffset = state.rawPitch;
-      state.calRollOffset = state.rawRoll;
+    // --- CONTROLS ---
+    const btnSim = document.getElementById('btnSim');
+    const btnUnit = document.getElementById('btnUnit');
+    const btnCal = document.getElementById('btnCal');
+    const btnMapMode = document.getElementById('btnMapMode');
+    const btnNdMode = document.getElementById('btnNdMode');
+    const btnZoomOut = document.getElementById('btnZoomOut');
+    const btnZoomIn = document.getElementById('btnZoomIn');
+    const btnFull = document.getElementById('btnFull');
+
+    function updateButtons() {
+      btnSim.textContent = state.simMode ? 'SIM: ON' : 'SIM: OFF';
+      btnSim.classList.toggle('active', state.simMode);
+      btnUnit.textContent = state.metricUnits ? 'UNIT: KM/H · M' : 'UNIT: KT · FT';
+      btnMapMode.textContent = `MAP: ${state.mapMode}`;
+      btnNdMode.textContent = state.trackUp ? 'ND: TRK-UP' : 'ND: NORTH';
+    }
+
+    btnSim.onclick = () => {
+      state.simMode = !state.simMode;
+      updateButtons();
+    };
+
+    btnUnit.onclick = () => {
+      state.metricUnits = !state.metricUnits;
+      updateButtons();
+    };
+
+    btnCal.onclick = () => {
+      state.calPitch = state.rawPitch;
+      state.calRoll = state.rawRoll;
       state.pitch = 0;
       state.roll = 0;
-      showToast('ATTITUDE HORIZON ZEROED');
-    }
+    };
 
-    // Shortest-path angular interpolation
-    function smoothAngle(current, target, factor) {
-      let diff = ((target - current + 540) % 360) - 180;
-      return (current + diff * factor + 360) % 360;
-    }
-
-    // =========================================================================
-    // 5. SIMULATION ENGINE (FOR STATIONARY / COUCH TESTING)
-    // =========================================================================
-    let simTime = 0;
-    function updateSimulation(dt) {
-      if (!state.simMode) {
-        // Real mode: apply calibrated device orientation if available
-        if (state.hasDeviceOrientation) {
-          const targetP = Math.max(-30, Math.min(30, (state.rawPitch - state.calPitchOffset) * 0.6));
-          const targetR = Math.max(-45, Math.min(45, (state.rawRoll - state.calRollOffset) * 0.8));
-          state.pitch = state.pitch * 0.8 + targetP * 0.2;
-          state.roll = state.roll * 0.8 + targetR * 0.2;
-        } else {
-          // Gentle road banking estimation from heading rate if no gyro
-          state.pitch *= 0.9;
-          state.roll *= 0.9;
-        }
-        return;
+    btnMapMode.onclick = () => {
+      const wrapper = document.getElementById('ndWrapper');
+      if (state.mapMode === 'DARK') {
+        state.mapMode = 'SAT';
+        map.removeLayer(darkLayer);
+        satLayer.addTo(map);
+        wrapper.classList.remove('map-boeing-filter');
+      } else if (state.mapMode === 'SAT') {
+        state.mapMode = 'OFF';
+        map.removeLayer(satLayer);
+      } else {
+        state.mapMode = 'DARK';
+        darkLayer.addTo(map);
+        wrapper.classList.add('map-boeing-filter');
       }
+      updateButtons();
+    };
 
-      // Simulating a scenic flight/drive along Mjøsa near Biri
-      simTime += dt;
+    btnNdMode.onclick = () => {
+      state.trackUp = !state.trackUp;
+      updateButtons();
+    };
 
-      // Speed oscillates smoothly between 72 km/h (20 m/s) and 98 km/h (27.2 m/s)
-      state.speedMs = 23.6 + Math.sin(simTime * 0.18) * 3.6;
-      state.targetSpeedMs = 25.0; // ~90 km/h / 49 kt bug
+    btnZoomOut.onclick = () => {
+      state.zoom = Math.max(8, state.zoom - 1);
+      map.setZoom(state.zoom);
+    };
 
-      // Gentle S-turns
-      const turnRate = Math.sin(simTime * 0.22) * 3.2; // deg/sec
-      state.heading = (state.heading + turnRate * dt + 360) % 360;
-      state.targetHeading = Math.round((state.heading + Math.sin(simTime * 0.1) * 12 + 360) % 360);
+    btnZoomIn.onclick = () => {
+      state.zoom = Math.min(17, state.zoom + 1);
+      map.setZoom(state.zoom);
+    };
 
-      // Bank angle & slip proportional to turn rate
-      state.roll = turnRate * 4.2;
-      state.slip = Math.max(-1, Math.min(1, turnRate * 0.15));
-
-      // Gentle hill climb/descent
-      state.vsiMs = Math.cos(simTime * 0.15) * 1.8; // +/- 1.8 m/s (~350 fpm)
-      state.altitudeM += state.vsiMs * dt;
-      state.pitch = 1.5 + state.vsiMs * 2.2;
-
-      // Move lat/lon along heading
-      const distM = state.speedMs * dt;
-      const rad = (state.heading * Math.PI) / 180;
-      const dLat = (distM * Math.cos(rad)) / 111320;
-      const dLon = (distM * Math.sin(rad)) / (111320 * Math.cos((state.lat * Math.PI) / 180));
-      state.lat += dLat;
-      state.lon += dLon;
-    }
-
-    // =========================================================================
-    // 6. PFD CANVAS RENDERER (BOEING 737 NG PRIMARY FLIGHT DISPLAY)
-    // =========================================================================
-    const pfdCanvas = document.getElementById('pfd-canvas');
-    const pfdCtx = pfdCanvas.getContext('2d');
-
-    function renderPFD() {
-      const rect = pfdCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      if (pfdCanvas.width !== Math.floor(rect.width * dpr) || pfdCanvas.height !== Math.floor(rect.height * dpr)) {
-        pfdCanvas.width = Math.floor(rect.width * dpr);
-        pfdCanvas.height = Math.floor(rect.height * dpr);
+    btnFull.onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
       }
+    };
 
-      const ctx = pfdCtx;
-      ctx.save();
-      ctx.scale(dpr, dpr);
+    // --- DRAW PFD ---
+    function drawPFD() {
+      const w = pfdCanvas.getBoundingClientRect().width;
+      const h = pfdCanvas.getBoundingClientRect().height;
+      if (w <= 0 || h <= 0) return;
 
-      const W = rect.width;
-      const H = rect.height;
+      pfdCtx.clearRect(0, 0, w, h);
 
-      // Clear pure black background
-      ctx.fillStyle = COLORS.bg;
-      ctx.fillRect(0, 0, W, H);
+      const cx = w * 0.48;
+      const cy = h * 0.50;
+      const adiW = w * 0.48;
+      const adiH = h * 0.54;
 
-      // Layout geometry
-      const fmaH = Math.max(30, H * 0.085);
-      const hdgH = Math.max(46, H * 0.135);
-      const mainTop = fmaH + 6;
-      const mainBottom = H - hdgH - 6;
-      const mainH = mainBottom - mainTop;
-      const centerY = mainTop + mainH * 0.5;
+      // 1. Artificial Horizon (ADI)
+      pfdCtx.save();
+      pfdCtx.beginPath();
+      pfdCtx.roundRect(cx - adiW / 2, cy - adiH / 2, adiW, adiH, 10);
+      pfdCtx.clip();
 
-      const spdTapeW = Math.max(54, W * 0.145);
-      const altTapeW = Math.max(60, W * 0.16);
-      const vsiW = Math.max(26, W * 0.068);
+      pfdCtx.translate(cx, cy);
+      pfdCtx.rotate((-state.roll * Math.PI) / 180);
 
-      const spdX = 8;
-      const vsiX = W - vsiW - 6;
-      const altX = vsiX - altTapeW - 4;
+      const pxPerDeg = adiH / 42;
+      const pitchOffset = state.pitch * pxPerDeg;
 
-      const attLeft = spdX + spdTapeW + 10;
-      const attRight = altX - 10;
-      const attW = Math.max(80, attRight - attLeft);
-      const attCenterX = attLeft + attW * 0.5;
+      // Sky & Ground
+      pfdCtx.fillStyle = '#0077c8';
+      pfdCtx.fillRect(-adiW, -adiH * 2 + pitchOffset, adiW * 2, adiH * 2);
+      pfdCtx.fillStyle = '#8a4b19';
+      pfdCtx.fillRect(-adiW, pitchOffset, adiW * 2, adiH * 2);
 
-      // --- A. TOP FMA (FLIGHT MODE ANNUNCIATOR) ---
-      drawFMA(ctx, 8, 4, W - 16, fmaH - 4);
+      // Horizon line
+      pfdCtx.strokeStyle = '#ffffff';
+      pfdCtx.lineWidth = 2;
+      pfdCtx.beginPath();
+      pfdCtx.moveTo(-adiW, pitchOffset);
+      pfdCtx.lineTo(adiW, pitchOffset);
+      pfdCtx.stroke();
 
-      // --- B. CENTER ARTIFICIAL HORIZON (ATTITUDE INDICATOR) ---
-      drawAttitudeIndicator(ctx, attLeft, mainTop, attW, mainH, attCenterX, centerY);
-
-      // --- C. LEFT TAPE: AIRSPEED / GROUNDSPEED ---
-      drawSpeedTape(ctx, spdX, mainTop, spdTapeW, mainH, centerY);
-
-      // --- D. RIGHT TAPE: ALTITUDE ---
-      drawAltitudeTape(ctx, altX, mainTop, altTapeW, mainH, centerY);
-
-      // --- E. FAR RIGHT: VERTICAL SPEED INDICATOR (VSI) ---
-      drawVSI(ctx, vsiX, mainTop + mainH * 0.12, vsiW, mainH * 0.76, centerY);
-
-      // --- F. BOTTOM: HEADING SCALE / COMPASS TAPE ---
-      drawHeadingTape(ctx, attCenterX, H - hdgH, W * 0.62, hdgH - 4);
-
-      ctx.restore();
-    }
-
-    function drawFMA(ctx, x, y, w, h) {
-      ctx.fillStyle = '#0d1218';
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x, y, w, h);
-
-      const colW = w / 3;
-      ctx.beginPath();
-      ctx.moveTo(x + colW, y);
-      ctx.lineTo(x + colW, y + h);
-      ctx.moveTo(x + colW * 2, y);
-      ctx.lineTo(x + colW * 2, y + h);
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const fontSize = Math.max(10, Math.min(14, h * 0.45));
-      ctx.font = `700 ${fontSize}px "Roboto Mono", monospace`;
-
-      // Box 1: Throttle / Speed Source
-      ctx.fillStyle = state.simMode ? COLORS.amber : COLORS.green;
-      ctx.fillText(state.simMode ? 'SIM SPD' : 'GPS SPD', x + colW * 0.5, y + h * 0.52);
-
-      // Box 2: Roll / Navigation Mode
-      ctx.fillStyle = COLORS.green;
-      ctx.fillText(state.ndTrackUp ? 'HDG SEL' : 'TRK NAV', x + colW * 1.5, y + h * 0.52);
-
-      // Box 3: Pitch / Altitude Mode
-      ctx.fillStyle = COLORS.green;
-      ctx.fillText(state.gpsLocked ? 'ALT GPS' : 'V/S BARO', x + colW * 2.5, y + h * 0.52);
-    }
-
-    function drawAttitudeIndicator(ctx, x, y, w, h, cx, cy) {
-      ctx.save();
-      // Rounded Boeing PFD attitude window clip
-      const radius = 14;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, radius);
-      ctx.clip();
-
-      // Rotate & translate for pitch and roll
-      const pxPerDeg = h / 46; // 46 degrees visible vertically
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate((-state.roll * Math.PI) / 180);
-      ctx.translate(0, state.pitch * pxPerDeg);
-
-      // Sky & Ground fill (oversized so rotation never leaves gaps)
-      const big = Math.max(w, h) * 2.5;
-      ctx.fillStyle = COLORS.sky;
-      ctx.fillRect(-big, -big, big * 2, big);
-      ctx.fillStyle = COLORS.ground;
-      ctx.fillRect(-big, 0, big * 2, big);
-
-      // Crisp white horizon line
-      ctx.strokeStyle = COLORS.horizonLine;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(-big, 0);
-      ctx.lineTo(big, 0);
-      ctx.stroke();
-
-      // Pitch Ladder (-30 to +30 deg every 2.5 deg)
-      ctx.strokeStyle = COLORS.white;
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      ctx.textBaseline = 'middle';
-
-      for (let deg = -30; deg <= 30; deg += 2.5) {
+      // Pitch ladder
+      pfdCtx.fillStyle = '#ffffff';
+      pfdCtx.font = '11px "Share Tech Mono", monospace';
+      pfdCtx.textAlign = 'center';
+      for (let deg = -20; deg <= 20; deg += 5) {
         if (deg === 0) continue;
-        const py = -deg * pxPerDeg;
-        const isTen = deg % 10 === 0;
-        const isFive = deg % 5 === 0;
-        const halfLen = isTen ? w * 0.22 : isFive ? w * 0.13 : w * 0.065;
+        const y = pitchOffset - deg * pxPerDeg;
+        const lineW = deg % 10 === 0 ? 34 : 18;
+        pfdCtx.lineWidth = 1.5;
+        pfdCtx.beginPath();
+        pfdCtx.moveTo(-lineW, y);
+        pfdCtx.lineTo(lineW, y);
+        pfdCtx.stroke();
 
-        ctx.lineWidth = isTen ? 2 : 1.5;
-        ctx.beginPath();
-        ctx.moveTo(-halfLen, py);
-        ctx.lineTo(halfLen, py);
-        ctx.stroke();
-
-        if (isTen) {
-          const label = Math.abs(deg).toString();
-          ctx.textAlign = 'right';
-          ctx.fillText(label, -halfLen - 5, py);
-          ctx.textAlign = 'left';
-          ctx.fillText(label, halfLen + 5, py);
+        if (deg % 10 === 0) {
+          pfdCtx.fillText(Math.abs(deg), -lineW - 14, y + 4);
+          pfdCtx.fillText(Math.abs(deg), lineW + 14, y + 4);
         }
       }
-      ctx.restore();
+      pfdCtx.restore();
 
-      // Fixed Roll Scale Arc at top of Attitude Indicator
-      const arcR = Math.min(w, h) * 0.43;
-      ctx.save();
-      ctx.translate(cx, cy);
+      // Fixed Aircraft Symbol (Boeing B737 style)
+      pfdCtx.strokeStyle = '#ffaa00';
+      pfdCtx.lineWidth = 2.5;
+      pfdCtx.fillStyle = '#05070a';
+      // Center dot
+      pfdCtx.fillRect(cx - 3, cy - 3, 6, 6);
+      pfdCtx.strokeRect(cx - 3, cy - 3, 6, 6);
+      // Left & Right wings
+      pfdCtx.beginPath();
+      pfdCtx.moveTo(cx - 52, cy);
+      pfdCtx.lineTo(cx - 18, cy);
+      pfdCtx.lineTo(cx - 18, cy + 8);
+      pfdCtx.moveTo(cx + 52, cy);
+      pfdCtx.lineTo(cx + 18, cy);
+      pfdCtx.lineTo(cx + 18, cy + 8);
+      pfdCtx.stroke();
 
-      // Arc line
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, arcR, (-150 * Math.PI) / 180, (-30 * Math.PI) / 180);
-      ctx.stroke();
-
-      // Bank angle ticks (0, 10, 20, 30, 45, 60)
-      const bankTicks = [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60];
-      bankTicks.forEach((b) => {
-        const rad = ((b - 90) * Math.PI) / 180;
-        const tickLen = b === 0 ? 11 : Math.abs(b) === 30 || Math.abs(b) === 60 ? 10 : 6;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(rad) * arcR, Math.sin(rad) * arcR);
-        ctx.lineTo(Math.cos(rad) * (arcR + tickLen), Math.sin(rad) * (arcR + tickLen));
-        ctx.stroke();
+      // Bank angle arc
+      pfdCtx.save();
+      pfdCtx.translate(cx, cy);
+      pfdCtx.strokeStyle = '#ffffff';
+      pfdCtx.lineWidth = 1.5;
+      const bankR = adiH * 0.44;
+      pfdCtx.beginPath();
+      pfdCtx.arc(0, 0, bankR, (-120 * Math.PI) / 180, (-60 * Math.PI) / 180);
+      pfdCtx.stroke();
+      [-30, -20, -10, 0, 10, 20, 30].forEach(ang => {
+        const rad = ((ang - 90) * Math.PI) / 180;
+        const len = ang === 0 || Math.abs(ang) === 30 ? 8 : 5;
+        pfdCtx.beginPath();
+        pfdCtx.moveTo(Math.cos(rad) * bankR, Math.sin(rad) * bankR);
+        pfdCtx.lineTo(Math.cos(rad) * (bankR + len), Math.sin(rad) * (bankR + len));
+        pfdCtx.stroke();
       });
+      // Roll pointer triangle
+      pfdCtx.rotate((-state.roll * Math.PI) / 180);
+      pfdCtx.fillStyle = '#ffffff';
+      pfdCtx.beginPath();
+      pfdCtx.moveTo(0, -bankR + 2);
+      pfdCtx.lineTo(-5, -bankR + 10);
+      pfdCtx.lineTo(5, -bankR + 10);
+      pfdCtx.closePath();
+      pfdCtx.fill();
+      pfdCtx.restore();
 
-      // Top fixed white triangle at 0 deg
-      ctx.fillStyle = COLORS.white;
-      ctx.beginPath();
-      ctx.moveTo(0, -arcR);
-      ctx.lineTo(-6, -arcR - 10);
-      ctx.lineTo(6, -arcR - 10);
-      ctx.closePath();
-      ctx.fill();
+      // 2. Speed Tape (Left)
+      const dispSpeed = state.metricUnits ? state.speedKmh : state.speedKmh * 0.539957;
+      const tapeW = Math.max(44, w * 0.14);
+      const tapeH = h * 0.68;
+      const tapeY = cy - tapeH / 2;
+      const spdX = 8;
 
-      // Moving roll pointer triangle + slip/skid trapezoid
-      ctx.save();
-      ctx.rotate((-state.roll * Math.PI) / 180);
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -arcR + 2);
-      ctx.lineTo(-6, -arcR + 12);
-      ctx.lineTo(6, -arcR + 12);
-      ctx.closePath();
-      ctx.stroke();
+      pfdCtx.fillStyle = 'rgba(22, 27, 35, 0.9)';
+      pfdCtx.fillRect(spdX, tapeY, tapeW, tapeH);
+      pfdCtx.strokeStyle = '#3b4352';
+      pfdCtx.lineWidth = 1;
+      pfdCtx.strokeRect(spdX, tapeY, tapeW, tapeH);
 
-      // Slip/skid bar below triangle
-      const slipOffset = state.slip * 12;
-      ctx.strokeRect(-6 + slipOffset, -arcR + 14, 12, 4);
-      ctx.restore();
-      ctx.restore();
+      pfdCtx.save();
+      pfdCtx.beginPath();
+      pfdCtx.rect(spdX, tapeY, tapeW, tapeH);
+      pfdCtx.clip();
 
-      // Iconic Boeing 737 Aircraft Reference Symbol (Fixed Center Wings + Square Dot)
-      const wingGap = w * 0.14;
-      const wingW = w * 0.2;
-      const wingDrop = 9;
+      const pxPerUnitSpd = 3.2;
+      const startSpd = Math.floor((dispSpeed - 50) / 10) * 10;
+      const endSpd = Math.ceil((dispSpeed + 50) / 10) * 10;
+      pfdCtx.fillStyle = '#f4f7fa';
+      pfdCtx.strokeStyle = '#f4f7fa';
+      pfdCtx.font = '12px "Share Tech Mono", monospace';
+      pfdCtx.textAlign = 'right';
 
-      // Center square
-      ctx.fillStyle = COLORS.bg;
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 2;
-      ctx.fillRect(cx - 4, cy - 4, 8, 8);
-      ctx.strokeRect(cx - 4, cy - 4, 8, 8);
-
-      // Left wing L-shape
-      ctx.fillStyle = COLORS.bg;
-      ctx.beginPath();
-      ctx.moveTo(cx - wingGap - wingW, cy - 3);
-      ctx.lineTo(cx - wingGap, cy - 3);
-      ctx.lineTo(cx - wingGap, cy + wingDrop);
-      ctx.lineTo(cx - wingGap - 6, cy + wingDrop);
-      ctx.lineTo(cx - wingGap - 6, cy + 3);
-      ctx.lineTo(cx - wingGap - wingW, cy + 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Right wing L-shape
-      ctx.beginPath();
-      ctx.moveTo(cx + wingGap + wingW, cy - 3);
-      ctx.lineTo(cx + wingGap, cy - 3);
-      ctx.lineTo(cx + wingGap, cy + wingDrop);
-      ctx.lineTo(cx + wingGap + 6, cy + wingDrop);
-      ctx.lineTo(cx + wingGap + 6, cy + 3);
-      ctx.lineTo(cx + wingGap + wingW, cy + 3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Outer border of Attitude window
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, radius);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawSpeedTape(ctx, x, y, w, h, cy) {
-      // Display units: Knots (kt) or km/h
-      const factor = state.metricMode ? 3.6 : 1.94384;
-      const unitLabel = state.metricMode ? 'KM/H' : 'KT';
-      const displaySpd = state.speedMs * factor;
-      const targetSpd = state.targetSpeedMs * factor;
-
-      // Top Magenta Target Speed readout
-      ctx.fillStyle = COLORS.magenta;
-      ctx.font = '700 13px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(Math.round(targetSpd).toString().padStart(3, '0'), x + w - 2, y - 3);
-
-      // Tape Background
-      ctx.fillStyle = COLORS.tapeBg;
-      ctx.fillRect(x, y, w, h);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-
-      const pxPerUnit = h / 70; // 70 units visible vertically
-      const minVal = Math.max(0, Math.floor((displaySpd - 45) / 5) * 5);
-      const maxVal = Math.ceil((displaySpd + 45) / 5) * 5;
-
-      ctx.strokeStyle = COLORS.white;
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 12px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-
-      for (let v = minVal; v <= maxVal; v += 5) {
-        const ty = cy - (v - displaySpd) * pxPerUnit;
-        const isMajor = v % 10 === 0;
-        const tickLen = isMajor ? 10 : 6;
-
-        ctx.lineWidth = isMajor ? 2 : 1.3;
-        ctx.beginPath();
-        ctx.moveTo(x + w - tickLen, ty);
-        ctx.lineTo(x + w, ty);
-        ctx.stroke();
-
-        if (isMajor) {
-          ctx.fillText(v.toString(), x + w - 13, ty);
+      for (let s = startSpd; s <= endSpd; s += 10) {
+        if (s < 0) continue;
+        const y = cy - (s - dispSpeed) * pxPerUnitSpd;
+        pfdCtx.beginPath();
+        pfdCtx.moveTo(spdX + tapeW - 8, y);
+        pfdCtx.lineTo(spdX + tapeW, y);
+        pfdCtx.stroke();
+        if (s % 20 === 0) {
+          pfdCtx.fillText(s, spdX + tapeW - 11, y + 4);
         }
       }
+      pfdCtx.restore();
 
-      // Magenta Speed Bug
-      const bugY = cy - (targetSpd - displaySpd) * pxPerUnit;
-      ctx.strokeStyle = COLORS.magenta;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(x + w - 2, bugY - 8);
-      ctx.lineTo(x + w + 5, bugY - 8);
-      ctx.lineTo(x + w + 5, bugY - 3);
-      ctx.lineTo(x + w, bugY);
-      ctx.lineTo(x + w + 5, bugY + 3);
-      ctx.lineTo(x + w + 5, bugY + 8);
-      ctx.lineTo(x + w - 2, bugY + 8);
-      ctx.stroke();
+      // Speed Readout Box
+      pfdCtx.fillStyle = '#05070a';
+      pfdCtx.strokeStyle = '#ffffff';
+      pfdCtx.lineWidth = 1.5;
+      pfdCtx.fillRect(spdX - 2, cy - 14, tapeW + 6, 28);
+      pfdCtx.strokeRect(spdX - 2, cy - 14, tapeW + 6, 28);
+      pfdCtx.fillStyle = '#00ff41';
+      pfdCtx.font = 'bold 16px "Share Tech Mono", monospace';
+      pfdCtx.textAlign = 'center';
+      pfdCtx.fillText(Math.round(dispSpeed), spdX + tapeW / 2, cy + 5);
 
-      ctx.restore();
+      // Sub-unit readout below speed tape
+      pfdCtx.fillStyle = '#00e5ff';
+      pfdCtx.font = '11px "Share Tech Mono", monospace';
+      pfdCtx.fillText(
+        state.metricUnits ? `KT ${Math.round(state.speedKmh * 0.54)}` : `KMH ${Math.round(state.speedKmh)}`,
+        spdX + tapeW / 2,
+        tapeY + tapeH + 14
+      );
 
-      // Tape right border
-      ctx.strokeStyle = COLORS.tapeBorder;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x, y, w, h);
+      // 3. Altitude Tape (Right)
+      const dispAlt = state.metricUnits ? state.altitudeM : state.altitudeM * 3.28084;
+      const altX = w - tapeW - 26;
 
-      // Center Boeing Readout Box with pointer triangle
-      const boxH = 32;
-      const boxW = w + 6;
-      ctx.fillStyle = COLORS.drumBg;
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 2;
+      pfdCtx.fillStyle = 'rgba(22, 27, 35, 0.9)';
+      pfdCtx.fillRect(altX, tapeY, tapeW, tapeH);
+      pfdCtx.strokeStyle = '#3b4352';
+      pfdCtx.strokeRect(altX, tapeY, tapeW, tapeH);
 
-      ctx.beginPath();
-      ctx.moveTo(x - 2, cy - boxH * 0.5);
-      ctx.lineTo(x + w - 8, cy - boxH * 0.5);
-      ctx.lineTo(x + w, cy);
-      ctx.lineTo(x + w - 8, cy + boxH * 0.5);
-      ctx.lineTo(x - 2, cy + boxH * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      pfdCtx.save();
+      pfdCtx.beginPath();
+      pfdCtx.rect(altX, tapeY, tapeW, tapeH);
+      pfdCtx.clip();
 
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 17px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(Math.round(displaySpd).toString().padStart(3, '0'), x + w - 11, cy + 1);
+      const stepAlt = state.metricUnits ? 20 : 100;
+      const pxPerAlt = state.metricUnits ? 1.4 : 0.35;
+      const startAlt = Math.floor((dispAlt - 500) / stepAlt) * stepAlt;
+      const endAlt = Math.ceil((dispAlt + 500) / stepAlt) * stepAlt;
 
-      // Bottom unit / secondary speed readout
-      const altSpd = state.metricMode
-        ? `${Math.round(state.speedMs * 1.94384)} KT`
-        : `${Math.round(state.speedMs * 3.6)} KMH`;
-      ctx.fillStyle = COLORS.cyan;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`${unitLabel} | ${altSpd}`, x, y + h + 4);
-    }
+      pfdCtx.fillStyle = '#f4f7fa';
+      pfdCtx.strokeStyle = '#f4f7fa';
+      pfdCtx.font = '11px "Share Tech Mono", monospace';
+      pfdCtx.textAlign = 'left';
 
-    function drawAltitudeTape(ctx, x, y, w, h, cy) {
-      // Display units: Feet (FT) or Meters (M)
-      const factor = state.metricMode ? 1.0 : 3.28084;
-      const unitLabel = state.metricMode ? 'M MSL' : 'FT MSL';
-      const displayAlt = state.altitudeM * factor;
-      const targetAlt = state.targetAltM * factor;
-
-      // Top Magenta Target Altitude readout
-      ctx.fillStyle = COLORS.magenta;
-      ctx.font = '700 13px "Roboto Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(Math.round(targetAlt).toString(), x + 2, y - 3);
-
-      // Tape Background
-      ctx.fillStyle = COLORS.tapeBg;
-      ctx.fillRect(x, y, w, h);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, w, h);
-      ctx.clip();
-
-      const step = state.metricMode ? 20 : 100;
-      const rangeSpan = state.metricMode ? 140 : 650;
-      const pxPerUnit = h / rangeSpan;
-
-      const minVal = Math.floor((displayAlt - rangeSpan * 0.6) / step) * step;
-      const maxVal = Math.ceil((displayAlt + rangeSpan * 0.6) / step) * step;
-
-      ctx.strokeStyle = COLORS.white;
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-
-      for (let v = minVal; v <= maxVal; v += step) {
-        const ty = cy - (v - displayAlt) * pxPerUnit;
-        const isMajor = state.metricMode ? v % 40 === 0 : v % 200 === 0;
-        const tickLen = isMajor ? 10 : 6;
-
-        ctx.lineWidth = isMajor ? 2 : 1.3;
-        ctx.beginPath();
-        ctx.moveTo(x, ty);
-        ctx.lineTo(x + tickLen, ty);
-        ctx.stroke();
-
-        if (isMajor) {
-          ctx.fillText(v.toString(), x + 12, ty);
+      for (let a = startAlt; a <= endAlt; a += stepAlt) {
+        const y = cy - (a - dispAlt) * pxPerAlt;
+        pfdCtx.beginPath();
+        pfdCtx.moveTo(altX, y);
+        pfdCtx.lineTo(altX + 7, y);
+        pfdCtx.stroke();
+        if (a % (stepAlt * 2) === 0) {
+          pfdCtx.fillText(a, altX + 9, y + 4);
         }
       }
+      pfdCtx.restore();
 
-      ctx.restore();
+      // Altitude Readout Box
+      pfdCtx.fillStyle = '#05070a';
+      pfdCtx.strokeStyle = '#ffffff';
+      pfdCtx.lineWidth = 1.5;
+      pfdCtx.fillRect(altX - 4, cy - 14, tapeW + 8, 28);
+      pfdCtx.strokeRect(altX - 4, cy - 14, tapeW + 8, 28);
+      pfdCtx.fillStyle = '#00ff41';
+      pfdCtx.font = 'bold 15px "Share Tech Mono", monospace';
+      pfdCtx.textAlign = 'center';
+      pfdCtx.fillText(Math.round(dispAlt), altX + tapeW / 2, cy + 5);
 
-      // Tape Border
-      ctx.strokeStyle = COLORS.tapeBorder;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x, y, w, h);
+      pfdCtx.fillStyle = '#00e5ff';
+      pfdCtx.font = '11px "Share Tech Mono", monospace';
+      pfdCtx.fillText(
+        state.metricUnits ? `FT ${Math.round(state.altitudeM * 3.28)}` : `M ${Math.round(state.altitudeM)}`,
+        altX + tapeW / 2,
+        tapeY + tapeH + 14
+      );
 
-      // Center Boeing Altitude Readout Box
-      const boxH = 32;
-      ctx.fillStyle = COLORS.drumBg;
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 2;
+      // 4. VSI (Far Right Vertical Speed)
+      const vsiX = w - 20;
+      const vsiH = tapeH * 0.72;
+      const vsiY = cy - vsiH / 2;
+      pfdCtx.fillStyle = 'rgba(22, 27, 35, 0.9)';
+      pfdCtx.fillRect(vsiX, vsiY, 14, vsiH);
+      pfdCtx.strokeStyle = '#3b4352';
+      pfdCtx.strokeRect(vsiX, vsiY, 14, vsiH);
 
-      ctx.beginPath();
-      ctx.moveTo(x + w + 2, cy - boxH * 0.5);
-      ctx.lineTo(x + 9, cy - boxH * 0.5);
-      ctx.lineTo(x, cy);
-      ctx.lineTo(x + 9, cy + boxH * 0.5);
-      ctx.lineTo(x + w + 2, cy + boxH * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      // Center zero mark & VSI needle
+      pfdCtx.strokeStyle = '#ffffff';
+      pfdCtx.beginPath();
+      pfdCtx.moveTo(vsiX, cy);
+      pfdCtx.lineTo(vsiX + 14, cy);
+      pfdCtx.stroke();
 
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 16px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(Math.round(displayAlt).toString(), x + w - 4, cy + 1);
+      const clampedVsi = Math.max(-5, Math.min(5, state.vsiMps));
+      const needleY = cy - (clampedVsi / 5) * (vsiH * 0.45);
+      pfdCtx.strokeStyle = '#00ff41';
+      pfdCtx.lineWidth = 2;
+      pfdCtx.beginPath();
+      pfdCtx.moveTo(vsiX + 14, cy);
+      pfdCtx.lineTo(vsiX + 2, needleY);
+      pfdCtx.stroke();
 
-      // Bottom QNH / Unit bar
-      ctx.fillStyle = COLORS.green;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'top';
-      ctx.fillText(`${unitLabel} 1013`, x + w, y + h + 4);
-    }
+      // 5. Heading Tape (Bottom)
+      const hdgY = h - 26;
+      const hdgW = adiW * 1.05;
+      pfdCtx.fillStyle = 'rgba(22, 27, 35, 0.92)';
+      pfdCtx.fillRect(cx - hdgW / 2, hdgY, hdgW, 22);
+      pfdCtx.strokeStyle = '#3b4352';
+      pfdCtx.strokeRect(cx - hdgW / 2, hdgY, hdgW, 22);
 
-    function drawVSI(ctx, x, y, w, h, cy) {
-      ctx.fillStyle = '#0e131a';
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(x, y, w, h);
+      pfdCtx.save();
+      pfdCtx.beginPath();
+      pfdCtx.rect(cx - hdgW / 2, hdgY, hdgW, 22);
+      pfdCtx.clip();
 
-      // VSI Scale ticks (-2000 to +2000 fpm or -10 to +10 m/s)
-      const maxVsi = state.metricMode ? 10 : 2000;
-      const curVsi = state.metricMode ? state.vsiMs : state.vsiMs * 196.85;
-      const clampedVsi = Math.max(-maxVsi, Math.min(maxVsi, curVsi));
+      const pxPerDegHdg = 3.2;
+      pfdCtx.strokeStyle = '#ffffff';
+      pfdCtx.fillStyle = '#ffffff';
+      pfdCtx.font = '10px "Share Tech Mono", monospace';
+      pfdCtx.textAlign = 'center';
 
-      const ticks = [-1, -0.5, 0, 0.5, 1];
-      ctx.strokeStyle = COLORS.white;
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 9px "Roboto Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-
-      ticks.forEach((t) => {
-        const ty = cy - t * (h * 0.44);
-        ctx.lineWidth = t === 0 ? 2 : 1.2;
-        ctx.beginPath();
-        ctx.moveTo(x + 2, ty);
-        ctx.lineTo(x + 9, ty);
-        ctx.stroke();
-
-        if (t !== 0) {
-          const lbl = state.metricMode ? Math.abs(t * 10).toString() : Math.abs(t * 2).toString();
-          ctx.fillText(lbl, x + 11, ty);
-        }
-      });
-
-      // Boeing VSI Needle
-      const targetY = cy - (clampedVsi / maxVsi) * (h * 0.44);
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(x + w + 14, cy);
-      ctx.lineTo(x + 5, targetY);
-      ctx.stroke();
-
-      // Digital VSI readout if climbing/descending noticeably
-      if (Math.abs(curVsi) > (state.metricMode ? 0.3 : 60)) {
-        ctx.fillStyle = COLORS.white;
-        ctx.font = '700 10px "Roboto Mono", monospace';
-        ctx.textAlign = 'right';
-        const valText = state.metricMode
-          ? (curVsi > 0 ? '+' : '') + curVsi.toFixed(1)
-          : Math.round(curVsi).toString();
-        ctx.fillText(valText, x + w, curVsi > 0 ? y - 4 : y + h + 11);
-      }
-    }
-
-    function drawHeadingTape(ctx, cx, y, w, h) {
-      const left = cx - w * 0.5;
-      const top = y + 16;
-      const tapeH = h - 16;
-
-      // Top Heading Numeric Readout Box (Boeing style)
-      const boxW = 54;
-      const boxH = 20;
-      ctx.fillStyle = COLORS.drumBg;
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 1.8;
-      ctx.fillRect(cx - boxW * 0.5, y - 2, boxW, boxH);
-      ctx.strokeRect(cx - boxW * 0.5, y - 2, boxW, boxH);
-
-      const hdgInt = Math.round(state.heading) % 360;
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 14px "Roboto Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(hdgInt.toString().padStart(3, '0') + '°', cx, y + boxH * 0.5 - 1);
-
-      // Tape background
-      ctx.fillStyle = COLORS.tapeBg;
-      ctx.fillRect(left, top, w, tapeH);
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(left, top, w, tapeH);
-      ctx.clip();
-
-      const pxPerDeg = w / 70; // 70 degrees visible
-      ctx.strokeStyle = COLORS.white;
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'top';
-
-      const startDeg = Math.floor((state.heading - 40) / 5) * 5;
-      const endDeg = Math.ceil((state.heading + 40) / 5) * 5;
-
-      for (let d = startDeg; d <= endDeg; d += 5) {
-        const tx = cx + (d - state.heading) * pxPerDeg;
-        const normD = ((d % 360) + 360) % 360;
-        const isMajor = normD % 10 === 0;
-
-        ctx.lineWidth = isMajor ? 1.8 : 1.2;
-        ctx.beginPath();
-        ctx.moveTo(tx, top);
-        ctx.lineTo(tx, top + (isMajor ? 9 : 5));
-        ctx.stroke();
-
-        if (isMajor) {
-          let label = (normD / 10).toString().padStart(2, '0');
-          if (normD === 0) label = 'N';
-          else if (normD === 90) label = 'E';
-          else if (normD === 180) label = 'S';
-          else if (normD === 270) label = 'W';
-          ctx.fillText(label, tx, top + 11);
+      for (let d = -40; d <= 40; d += 5) {
+        const degVal = (Math.round(state.heading) + d + 360) % 360;
+        const x = cx + d * pxPerDegHdg;
+        pfdCtx.beginPath();
+        pfdCtx.moveTo(x, hdgY);
+        pfdCtx.lineTo(x, hdgY + (degVal % 10 === 0 ? 6 : 3));
+        pfdCtx.stroke();
+        if (degVal % 10 === 0) {
+          const label = String(Math.round(degVal / 10)).padStart(2, '0');
+          pfdCtx.fillText(label, x, hdgY + 17);
         }
       }
+      pfdCtx.restore();
 
-      // Magenta Heading Bug
-      let bugDiff = ((state.targetHeading - state.heading + 540) % 360) - 180;
-      const bugX = cx + bugDiff * pxPerDeg;
-      ctx.strokeStyle = COLORS.magenta;
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(bugX - 8, top + 2);
-      ctx.lineTo(bugX - 8, top - 3);
-      ctx.lineTo(bugX - 3, top - 3);
-      ctx.lineTo(bugX, top + 2);
-      ctx.lineTo(bugX + 3, top - 3);
-      ctx.lineTo(bugX + 8, top - 3);
-      ctx.lineTo(bugX + 8, top + 2);
-      ctx.stroke();
-
-      ctx.restore();
-
-      // White Lubber Line Triangle at top center of tape
-      ctx.fillStyle = COLORS.white;
-      ctx.beginPath();
-      ctx.moveTo(cx, top + 2);
-      ctx.lineTo(cx - 5, top - 4);
-      ctx.lineTo(cx + 5, top - 4);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = COLORS.tapeBorder;
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(left, top, w, tapeH);
+      // Current Heading Box
+      pfdCtx.fillStyle = '#05070a';
+      pfdCtx.strokeStyle = '#00ff41';
+      pfdCtx.fillRect(cx - 20, hdgY - 16, 40, 16);
+      pfdCtx.strokeRect(cx - 20, hdgY - 16, 40, 16);
+      pfdCtx.fillStyle = '#00ff41';
+      pfdCtx.font = 'bold 12px "Share Tech Mono", monospace';
+      pfdCtx.fillText(String(Math.round(state.heading)).padStart(3, '0') + '°', cx, hdgY - 4);
     }
 
-    // =========================================================================
-    // 7. ND OVERLAY RENDERER (BOEING 737 NG NAVIGATION DISPLAY)
-    // =========================================================================
-    const ndCanvas = document.getElementById('nd-overlay-canvas');
-    const ndCtx = ndCanvas.getContext('2d');
+    // --- DRAW ND COMPASS ROSE & OVERLAY ---
+    function drawND() {
+      const w = ndCanvas.getBoundingClientRect().width;
+      const h = ndCanvas.getBoundingClientRect().height;
+      if (w <= 0 || h <= 0) return;
 
-    function renderNDOverlay() {
-      const rect = ndCanvas.parentElement.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      if (ndCanvas.width !== Math.floor(rect.width * dpr) || ndCanvas.height !== Math.floor(rect.height * dpr)) {
-        ndCanvas.width = Math.floor(rect.width * dpr);
-        ndCanvas.height = Math.floor(rect.height * dpr);
+      ndCtx.clearRect(0, 0, w, h);
+
+      // Rotate underlying Leaflet map if Track-Up is active
+      const mapEl = document.getElementById('ndMap');
+      if (state.trackUp) {
+        mapEl.style.transform = `scale(1.45) rotate(${-state.heading}deg)`;
+      } else {
+        mapEl.style.transform = 'scale(1.0) rotate(0deg)';
       }
 
-      const ctx = ndCtx;
-      ctx.save();
-      ctx.scale(dpr, dpr);
+      const cx = w * 0.5;
+      const cy = h * 0.74;
+      const radius = Math.min(w * 0.44, h * 0.62);
 
-      const W = rect.width;
-      const H = rect.height;
-      ctx.clearRect(0, 0, W, H);
+      // Top Heading Box (TRK / HDG)
+      ndCtx.fillStyle = 'rgba(5, 7, 10, 0.9)';
+      ndCtx.strokeStyle = '#00ff41';
+      ndCtx.lineWidth = 1.5;
+      ndCtx.fillRect(cx - 34, 8, 68, 22);
+      ndCtx.strokeRect(cx - 34, 8, 68, 22);
+      ndCtx.fillStyle = '#00ff41';
+      ndCtx.font = 'bold 13px "Share Tech Mono", monospace';
+      ndCtx.textAlign = 'center';
+      ndCtx.fillText(`TRK ${String(Math.round(state.heading)).padStart(3, '0')}°`, cx, 23);
 
-      // Subtle dark vignette around edges for crisp text readability over map
-      const grad = ctx.createRadialGradient(W * 0.5, H * 0.6, W * 0.25, W * 0.5, H * 0.6, W * 0.75);
-      grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(1, 'rgba(0,0,0,0.62)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+      // Top Left: Ground Speed & Wind/Coords
+      const gsVal = state.metricUnits
+        ? `${Math.round(state.speedKmh)} KMH`
+        : `${Math.round(state.speedKmh * 0.539957)} KT`;
+      ndCtx.textAlign = 'left';
+      ndCtx.fillStyle = '#f4f7fa';
+      ndCtx.font = 'bold 12px "Share Tech Mono", monospace';
+      ndCtx.fillText(`GS ${gsVal}`, 10, 20);
+      ndCtx.fillStyle = '#00e5ff';
+      ndCtx.font = '11px "Share Tech Mono", monospace';
+      ndCtx.fillText(state.trackUp ? 'HDG UP' : 'NORTH UP', 10, 34);
 
-      const cx = W * 0.5;
-      const cy = state.ndTrackUp ? H * 0.66 : H * 0.5;
-      const maxR = state.ndTrackUp ? Math.min(W * 0.46, H * 0.54) : Math.min(W, H) * 0.42;
-
-      // --- A. TOP ND TELEMETRY READOUTS ---
-      const spdVal = state.metricMode
-        ? Math.round(state.speedMs * 3.6)
-        : Math.round(state.speedMs * 1.94384);
-      const spdUnit = state.metricMode ? 'KM/H' : 'KT';
-
-      // Top Left: GS & GPS Accuracy
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.font = '700 12px "Roboto Mono", monospace';
-      ctx.fillStyle = COLORS.white;
-      ctx.fillText(`GS`, 12, 10);
-      ctx.fillStyle = COLORS.green;
-      ctx.fillText(`${spdVal} ${spdUnit}`, 34, 10);
-
-      ctx.fillStyle = COLORS.cyan;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      const gpsText = state.simMode
-        ? 'SRC: DEMO SIM'
-        : state.gpsLocked
-        ? `GPS ±${state.gpsAccuracyM}M`
-        : 'GPS SEARCH...';
-      ctx.fillText(gpsText, 12, 26);
-
-      // Top Right: Active Waypoint / Range & UTC/Local Clock
-      const step = state.rangeSteps[state.rangeIndex];
-      const rngLabel = state.metricMode ? `${step.km} KM` : `${step.nm} NM`;
-
-      ctx.textAlign = 'right';
-      ctx.font = '700 13px "Roboto Mono", monospace';
-      ctx.fillStyle = COLORS.magenta;
-      ctx.fillText(state.simMode ? 'BIRI / MJØSA' : 'ENFB / VFR', W - 12, 10);
-
-      ctx.fillStyle = COLORS.cyan;
-      ctx.font = '700 12px "Roboto Mono", monospace';
-      ctx.fillText(`RNG ${rngLabel}`, W - 12, 27);
-
-      // Current Local Time
+      // Top Right: Waypoint / Range / Time
       const now = new Date();
       const timeStr = now.toTimeString().slice(0, 5);
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 11px "Roboto Mono", monospace';
-      ctx.fillText(`${timeStr} LOC`, W - 12, 43);
+      ndCtx.textAlign = 'right';
+      ndCtx.fillStyle = '#ff33ff';
+      ndCtx.font = 'bold 12px "Share Tech Mono", monospace';
+      ndCtx.fillText('ENBR / BIRI', w - 10, 20);
+      ndCtx.fillStyle = '#f4f7fa';
+      ndCtx.font = '11px "Share Tech Mono", monospace';
+      ndCtx.fillText(`Z ${state.zoom} · ${timeStr}`, w - 10, 34);
 
-      // Top Center: TRK / HDG Box
-      const trkBoxW = 74;
-      const trkBoxH = 24;
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-      ctx.strokeStyle = COLORS.white;
-      ctx.lineWidth = 1.6;
-      ctx.fillRect(cx - trkBoxW * 0.5, 8, trkBoxW, trkBoxH);
-      ctx.strokeRect(cx - trkBoxW * 0.5, 8, trkBoxW, trkBoxH);
+      // Range Rings (Inner & Outer Arcs)
+      ndCtx.strokeStyle = 'rgba(244, 247, 250, 0.45)';
+      ndCtx.lineWidth = 1.2;
+      ndCtx.setLineDash([4, 4]);
+      ndCtx.beginPath();
+      ndCtx.arc(cx, cy, radius * 0.5, Math.PI, 2 * Math.PI);
+      ndCtx.stroke();
+      ndCtx.setLineDash([]);
 
-      const hdgStr = (Math.round(state.heading) % 360).toString().padStart(3, '0') + '°';
-      ctx.fillStyle = COLORS.green;
-      ctx.font = '700 10px "Roboto Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(state.ndTrackUp ? 'TRK' : 'HDG', cx - trkBoxW * 0.5 + 5, 20);
+      // Outer Compass Arc
+      ndCtx.strokeStyle = '#f4f7fa';
+      ndCtx.lineWidth = 1.8;
+      ndCtx.beginPath();
+      ndCtx.arc(cx, cy, radius, Math.PI * 0.95, Math.PI * 2.05);
+      ndCtx.stroke();
 
-      ctx.fillStyle = COLORS.white;
-      ctx.font = '700 14px "Roboto Mono", monospace';
-      ctx.textAlign = 'right';
-      ctx.fillText(hdgStr, cx + trkBoxW * 0.5 - 5, 20);
+      // Rotating Compass Ticks & Numbers
+      const mapRotation = state.trackUp ? -state.heading : 0;
+      ndCtx.save();
+      ndCtx.translate(cx, cy);
+      ndCtx.rotate((mapRotation * Math.PI) / 180);
 
-      // --- B. COMPASS ROSE ARC & RANGE RINGS ---
-      ctx.save();
-      ctx.translate(cx, cy);
+      for (let deg = 0; deg < 360; deg += 10) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        const isMajor = deg % 30 === 0;
+        const tickLen = isMajor ? 10 : 5;
 
-      // Dashed Range Rings (1/3, 2/3, 3/3)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([5, 5]);
-      [0.333, 0.666, 1.0].forEach((ratio, idx) => {
-        ctx.beginPath();
-        if (state.ndTrackUp) {
-          ctx.arc(0, 0, maxR * ratio, (-165 * Math.PI) / 180, (-15 * Math.PI) / 180);
-        } else {
-          ctx.arc(0, 0, maxR * ratio, 0, Math.PI * 2);
-        }
-        ctx.stroke();
-
-        // Range ring distance label
-        if (idx < 2) {
-          const subDist = state.metricMode
-            ? (step.km * ratio).toFixed(1)
-            : (step.nm * ratio).toFixed(1);
-          ctx.fillStyle = COLORS.cyan;
-          ctx.font = '700 10px "Roboto Mono", monospace';
-          ctx.textAlign = 'left';
-          ctx.fillText(subDist, 4, -maxR * ratio + 10);
-        }
-      });
-      ctx.setLineDash([]);
-
-      // Compass Rose Ticks around outer arc
-      const mapRot = state.ndTrackUp ? -state.heading : 0;
-      ctx.save();
-      ctx.rotate((mapRot * Math.PI) / 180);
-
-      for (let d = 0; d < 360; d += 5) {
-        // In Track-Up mode, only draw ticks in the upper arc visible area
-        if (state.ndTrackUp) {
-          const rel = ((d - state.heading + 540) % 360) - 180;
-          if (Math.abs(rel) > 78) continue;
-        }
-
-        const rad = ((d - 90) * Math.PI) / 180;
-        const isMajor = d % 30 === 0;
-        const isMed = d % 10 === 0;
-        const tickLen = isMajor ? 11 : isMed ? 7 : 4;
-
-        ctx.strokeStyle = COLORS.white;
-        ctx.lineWidth = isMajor ? 1.8 : 1.1;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(rad) * (maxR - tickLen), Math.sin(rad) * (maxR - tickLen));
-        ctx.lineTo(Math.cos(rad) * maxR, Math.sin(rad) * maxR);
-        ctx.stroke();
+        ndCtx.strokeStyle = '#f4f7fa';
+        ndCtx.lineWidth = isMajor ? 1.8 : 1;
+        ndCtx.beginPath();
+        ndCtx.moveTo(Math.cos(rad) * (radius - tickLen), Math.sin(rad) * (radius - tickLen));
+        ndCtx.lineTo(Math.cos(rad) * radius, Math.sin(rad) * radius);
+        ndCtx.stroke();
 
         if (isMajor) {
-          ctx.save();
-          const labelR = maxR + 13;
-          ctx.translate(Math.cos(rad) * labelR, Math.sin(rad) * labelR);
-          ctx.rotate(((d) * Math.PI) / 180);
-
-          let lbl = (d / 10).toString();
-          if (d === 0) lbl = 'N';
-          else if (d === 90) lbl = 'E';
-          else if (d === 180) lbl = 'S';
-          else if (d === 270) lbl = 'W';
-
-          ctx.fillStyle = COLORS.white;
-          ctx.font = '700 12px "Roboto Mono", monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(lbl, 0, 0);
-          ctx.restore();
+          ndCtx.save();
+          const tx = Math.cos(rad) * (radius - 20);
+          const ty = Math.sin(rad) * (radius - 20);
+          ndCtx.translate(tx, ty);
+          ndCtx.rotate((-mapRotation * Math.PI) / 180);
+          ndCtx.fillStyle = '#f4f7fa';
+          ndCtx.font = 'bold 12px "Share Tech Mono", monospace';
+          ndCtx.textAlign = 'center';
+          ndCtx.textBaseline = 'middle';
+          const label = deg === 0 ? 'N' : deg === 90 ? 'E' : deg === 180 ? 'S' : deg === 270 ? 'W' : String(deg / 10);
+          ndCtx.fillText(label, 0, 0);
+          ndCtx.restore();
         }
       }
 
-      // Magenta Heading Bug on Compass Rose
-      const bugRad = ((state.targetHeading - 90) * Math.PI) / 180;
-      ctx.save();
-      ctx.translate(Math.cos(bugRad) * maxR, Math.sin(bugRad) * maxR);
-      ctx.rotate((state.targetHeading * Math.PI) / 180);
-      ctx.strokeStyle = COLORS.magenta;
-      ctx.lineWidth = 2.2;
-      ctx.strokeRect(-7, -5, 14, 5);
-      ctx.restore();
+      // Magenta Track Line
+      ndCtx.rotate((state.heading * Math.PI) / 180);
+      ndCtx.strokeStyle = '#ff33ff';
+      ndCtx.lineWidth = 2;
+      ndCtx.beginPath();
+      ndCtx.moveTo(0, 0);
+      ndCtx.lineTo(0, -radius * 1.05);
+      ndCtx.stroke();
+      ndCtx.restore();
 
-      ctx.restore(); // end compass rotation
+      // Center Aircraft Triangle Symbol (White)
+      ndCtx.strokeStyle = '#ffffff';
+      ndCtx.fillStyle = '#05070a';
+      ndCtx.lineWidth = 2;
+      ndCtx.beginPath();
+      ndCtx.moveTo(cx, cy - 10);
+      ndCtx.lineTo(cx - 8, cy + 8);
+      ndCtx.lineTo(cx, cy + 4);
+      ndCtx.lineTo(cx + 8, cy + 8);
+      ndCtx.closePath();
+      ndCtx.fill();
+      ndCtx.stroke();
 
-      // White Lubber Line & Triangle at top of ND arc
-      ctx.fillStyle = COLORS.white;
-      ctx.beginPath();
-      ctx.moveTo(0, -maxR);
-      ctx.lineTo(-5, -maxR - 8);
-      ctx.lineTo(5, -maxR - 8);
-      ctx.closePath();
-      ctx.fill();
-
-      // --- C. BOEING AIRCRAFT TRIANGLE SYMBOL ---
-      ctx.save();
-      if (!state.ndTrackUp) {
-        ctx.rotate((state.heading * Math.PI) / 180);
-      }
-
-      // Crisp Boeing white hollow triangle aircraft icon
-      ctx.strokeStyle = COLORS.white;
-      ctx.fillStyle = '#000000';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(-10, 12);
-      ctx.lineTo(0, 7);
-      ctx.lineTo(10, 12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Heading vector line ahead of aircraft
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -16);
-      ctx.lineTo(0, -maxR * 0.92);
-      ctx.stroke();
-
-      ctx.restore();
-      ctx.restore();
-
-      // Bottom-left Lat/Lon coordinates readout
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.font = '700 10px "Roboto Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.fillText(`${formatCoord(state.lat, 'N', 'S')}  ${formatCoord(state.lon, 'E', 'W')}`, 12, H - 8);
-
-      ctx.restore();
+      // Coordinates at Bottom Left
+      ndCtx.fillStyle = '#00e5ff';
+      ndCtx.font = '10px "Share Tech Mono", monospace';
+      ndCtx.textAlign = 'left';
+      ndCtx.fillText(`${state.lat.toFixed(4)}N ${state.lon.toFixed(4)}E`, 8, h - 8);
     }
 
-    function formatCoord(val, posChar, negChar) {
-      const dir = val >= 0 ? posChar : negChar;
-      const abs = Math.abs(val);
-      const deg = Math.floor(abs);
-      const min = ((abs - deg) * 60).toFixed(2).padStart(5, '0');
-      return `${dir}${deg.toString().padStart(2, '0')}°${min}'`;
-    }
-
-    // =========================================================================
-    // 8. EFIS / MCP BUTTON INTERACTIONS
-    // =========================================================================
-    function updateControlButtons() {
-      const btnSim = document.getElementById('btn-sim');
-      const lblSim = document.getElementById('lbl-sim');
+    // --- MAIN ANIMATION LOOP ---
+    let lastMapSync = 0;
+    function loop(timestamp) {
       if (state.simMode) {
-        btnSim.classList.add('amber-active');
-        lblSim.textContent = 'SIM: ON';
-      } else {
-        btnSim.classList.remove('amber-active');
-        lblSim.textContent = 'SIM: OFF';
+        state.simTick += 0.02;
+        state.heading = (18 + Math.sin(state.simTick * 0.4) * 35 + 360) % 360;
+        state.roll = Math.cos(state.simTick * 0.4) * 12;
+        state.pitch = 1.5 + Math.sin(state.simTick * 0.7) * 2.5;
+        state.speedKmh = 82 + Math.sin(state.simTick * 0.5) * 8;
+        state.altitudeM = 185 + Math.sin(state.simTick * 0.3) * 18;
+        state.vsiMps = Math.cos(state.simTick * 0.3) * 1.4;
+
+        const rad = (state.heading * Math.PI) / 180;
+        state.lat += Math.cos(rad) * 0.000018;
+        state.lon += Math.sin(rad) * 0.000035;
       }
 
-      document.getElementById('lbl-units').textContent = state.metricMode
-        ? 'UNIT: KM/H & M'
-        : 'UNIT: KT / FT';
-
-      const btnNd = document.getElementById('btn-nd-mode');
-      const lblNd = document.getElementById('lbl-nd-mode');
-      lblNd.textContent = state.ndTrackUp ? 'ND: TRK-UP' : 'ND: N-UP';
-      if (state.ndTrackUp) btnNd.classList.add('active');
-      else btnNd.classList.remove('active');
-    }
-
-    function bindControls() {
-      document.getElementById('btn-sim').addEventListener('click', () => {
-        state.simMode = !state.simMode;
-        if (!state.simMode) {
-          state.speedMs = 0;
-          state.vsiMs = 0;
-          showToast('LIVE GPS & SENSOR MODE');
-        } else {
-          showToast('FLIGHT DEMO SIMULATION ON');
-        }
-        updateControlButtons();
-      });
-
-      document.getElementById('btn-units').addEventListener('click', () => {
-        state.metricMode = !state.metricMode;
-        updateControlButtons();
-        showToast(state.metricMode ? 'UNITS: KM/H & METERS' : 'UNITS: KNOTS & FEET');
-      });
-
-      document.getElementById('btn-cal').addEventListener('click', () => {
-        calibrateHorizon();
-      });
-
-      document.getElementById('btn-nd-mode').addEventListener('click', () => {
-        state.ndTrackUp = !state.ndTrackUp;
-        updateControlButtons();
-        updateMapPosition();
-      });
-
-      document.getElementById('btn-rng-down').addEventListener('click', () => {
-        if (state.rangeIndex > 0) {
-          state.rangeIndex--;
-          updateMapPosition();
-        }
-      });
-
-      document.getElementById('btn-rng-up').addEventListener('click', () => {
-        if (state.rangeIndex < state.rangeSteps.length - 1) {
-          state.rangeIndex++;
-          updateMapPosition();
-        }
-      });
-
-      document.getElementById('btn-fs').addEventListener('click', () => {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen().catch(() => {
-            showToast('USE FERMATA FULLSCREEN');
-          });
-        } else {
-          document.exitFullscreen().catch(() => {});
-        }
-      });
-    }
-
-    // =========================================================================
-    // 9. MAIN 60FPS ANIMATION LOOP
-    // =========================================================================
-    let lastFrameTime = performance.now();
-    let lastMapUpdate = 0;
-
-    function cockpitLoop(now) {
-      const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
-      lastFrameTime = now;
-
-      updateSimulation(dt);
-      renderPFD();
-      renderNDOverlay();
-
-      // Update Leaflet map transform at ~15fps for silky smoothness without overloading DOM
-      if (now - lastMapUpdate > 65) {
-        updateMapPosition();
-        lastMapUpdate = now;
+      if (timestamp - lastMapSync > 400) {
+        map.setView([state.lat, state.lon], state.zoom, { animate: false });
+        lastMapSync = timestamp;
       }
 
-      requestAnimationFrame(cockpitLoop);
+      drawPFD();
+      drawND();
+      requestAnimationFrame(loop);
     }
 
-    window.addEventListener('load', () => {
-      initMap();
-      initSensors();
-      bindControls();
-      updateControlButtons();
-      requestAnimationFrame(cockpitLoop);
-    });
+    updateButtons();
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>
-```
